@@ -79,6 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                            as String: true] as CFDictionary
             _ = AXIsProcessTrustedWithOptions(options)
         }
+        Updater.shared.checkOnLaunch()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(

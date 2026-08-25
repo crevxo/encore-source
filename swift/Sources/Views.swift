@@ -120,7 +120,9 @@ struct RepeatStage: View {
 
     private var calmDetail: String {
         let stop = state.settings.label(.stopAll)
-        return "Keeps going until you stop it. \(stop) stops everything."
+        let wait = spellOut(milliseconds: state.settings.interval)
+        return "Starts \(wait) after you press Start, then keeps going "
+            + "until you stop it. \(stop) stops everything."
     }
 
     private var blockedWarning: String {
@@ -627,6 +629,7 @@ struct RootView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            UpdateBanner()
             if state.permissions.ready {
                 HStack(spacing: 8) {
                     ForEach(Mode.allCases) { m in

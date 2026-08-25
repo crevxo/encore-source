@@ -21,6 +21,7 @@ enum SelfTest {
     private static var repeater = Repeater()
     private static var recorder = Recorder()
     private static var failures = 0
+    private static var repeatStartedAt: TimeInterval = 0
 
     /// Proves the lock-out actually refuses, rather than just looking shut.
     /// Run with --pretend-no-permission so it holds on a granted machine.
@@ -188,6 +189,7 @@ enum SelfTest {
         reset()
         repeater.key = probeKey
         repeater.interval = 0.1
+        repeatStartedAt = now()
         repeater.start()
         after(1.5) { finishRepeat() }
     }
@@ -204,6 +206,16 @@ enum SelfTest {
             print(String(format: "  average gap %.1f ms (asked for 100.0), "
                          + "worst drift %.1f ms", average * 1000, worst * 1000))
             check("delivered count", tapSeen >= 13 && tapSeen <= 17)
+            if let first = tapStamps.first {
+                let toFirst = (first - repeatStartedAt) * 1000
+                print(String(format: "  first press landed %.1f ms after "
+                             + "Start (asked for a 100 ms interval)", toFirst))
+                // Pressing Start with a 2 s interval should fire 2 s later,
+                // not instantly — the first press must wait too.
+                check("waits before the first press", toFirst >= 70)
+            } else {
+                check("waits before the first press", false)
+            }
             startPlayback()
         }
     }

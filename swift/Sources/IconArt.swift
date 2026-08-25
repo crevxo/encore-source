@@ -62,6 +62,27 @@ enum IconArt {
         let furthest = tile.width * 0.42
         let rings = 3
 
+        // A soft halo behind the mark, brighter while something is running
+        // — the glow itself carries the same "is it working" signal as the
+        // pulse does.
+        let haloStrength: CGFloat = state.moving ? 0.40 : 0.20
+        let haloRadius = furthest * 1.7
+        NSGradient(colors: [
+            tint.withAlphaComponent(haloStrength),
+            tint.withAlphaComponent(0),
+        ])?.draw(fromCenter: centre, radius: 0,
+                 toCenter: centre, radius: haloRadius, options: [])
+
+        // Everything from here out glows: a soft blurred shadow in the
+        // same colour, cast with zero offset so it reads as light rather
+        // than a drop shadow.
+        NSGraphicsContext.saveGraphicsState()
+        let glow = NSShadow()
+        glow.shadowColor = tint.withAlphaComponent(state.moving ? 0.85 : 0.55)
+        glow.shadowBlurRadius = tile.width * (state.moving ? 0.09 : 0.06)
+        glow.shadowOffset = .zero
+        glow.set()
+
         for index in 0..<rings {
             var travelled = phase + Double(index) / Double(rings)
             travelled -= floor(travelled)
@@ -86,6 +107,8 @@ enum IconArt {
         tint.setFill()
         NSBezierPath(ovalIn: NSRect(x: centre.x - dot, y: centre.y - dot,
                                     width: dot * 2, height: dot * 2)).fill()
+        NSGraphicsContext.restoreGraphicsState()
+
         NSColor(white: 1, alpha: 0.55).setFill()
         let core = dot * 0.34
         NSBezierPath(ovalIn: NSRect(x: centre.x - core, y: centre.y - core,

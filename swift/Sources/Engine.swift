@@ -170,15 +170,9 @@ final class Repeater {
         let click = self.clickMode
         var due = now()
         while running {
-            if click {
-                let p = Synth.cursor()      // click wherever the cursor is
-                down.location = p
-                up.location = p
-            }
-            Synth.post(down)
-            if hold > 0 { Thread.sleep(forTimeInterval: hold) }
-            Synth.post(up)
-            counterLock.lock(); _fired += 1; counterLock.unlock()
+            // Wait out the interval before every press, the first one
+            // included — pressing Start with a 2s interval should fire 2s
+            // later, not instantly.
             var period = interval + hold
             if jitter > 0 { period += Double.random(in: -jitter...jitter) }
             period = max(0, period)
@@ -194,6 +188,17 @@ final class Repeater {
                 counterLock.lock(); _nextDue = due; counterLock.unlock()
                 if period > 0 { Thread.sleep(forTimeInterval: period) }
             }
+            guard running else { return }
+
+            if click {
+                let p = Synth.cursor()      // click wherever the cursor is
+                down.location = p
+                up.location = p
+            }
+            Synth.post(down)
+            if hold > 0 { Thread.sleep(forTimeInterval: hold) }
+            Synth.post(up)
+            counterLock.lock(); _fired += 1; counterLock.unlock()
         }
     }
 }
