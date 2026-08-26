@@ -27,8 +27,16 @@ struct Permissions: Equatable {
         if CommandLine.arguments.contains("--pretend-no-permission") {
             return Permissions()
         }
+        // Deliberately not AXIsProcessTrusted(). On current macOS that
+        // call raises the system Accessibility dialog by itself — even
+        // AXIsProcessTrustedWithOptions with prompt:false does — and since
+        // this is polled, it re-raised the dialog forever and it never
+        // closed. IOHIDCheckAccess reports the same two permissions and
+        // never prompts: posting events is what Accessibility gates, and
+        // listening is what Input Monitoring gates.
         return Permissions(
-            accessibility: AXIsProcessTrusted(),
+            accessibility: IOHIDCheckAccess(kIOHIDRequestTypePostEvent)
+                == kIOHIDAccessTypeGranted,
             inputMonitoring: IOHIDCheckAccess(kIOHIDRequestTypeListenEvent)
                 == kIOHIDAccessTypeGranted)
     }
@@ -80,6 +88,8 @@ final class AppState: ObservableObject {
     private let player = Player()
 
     private var monitors: [Any] = []
+    private var globalHotkeysInstalled = false
+    private var localHotkeysInstalled = false
     private var saveWork: DispatchWorkItem?
     private var ticker: Timer?
     private var graceUntil: TimeInterval = 0
@@ -279,11 +289,26 @@ final class AppState: ObservableObject {
     }
 
     // ── hotkeys ──
+    /// The global monitor is what listens for hotkeys outside Encore, and
+    /// macOS raises its own Accessibility prompt the moment an untrusted
+    /// app asks for one — unprompted, and it never closes on its own. So
+    /// it waits until permission is actually granted. The local monitor
+    /// needs no permission and is installed straight away, so binding a
+    /// hotkey still works before then.
     private func installHotkeys() {
-        let global = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) {
-            [weak self] event in
-            Task { @MainActor in _ = self?.fire(CGKeyCode(event.keyCode)) }
+        if permissions.ready && !globalHotkeysInstalled {
+            if let global = NSEvent.addGlobalMonitorForEvents(
+                matching: .keyDown, handler: { [weak self] event in
+                    Task { @MainActor in
+                        _ = self?.fire(CGKeyCode(event.keyCode))
+                    }
+                }) {
+                monitors.append(global)
+                globalHotkeysInstalled = true
+            }
         }
+        guard !localHotkeysInstalled else { return }
+        localHotkeysInstalled = true
         let local = NSEvent.addLocalMonitorForEvents(matching: .keyDown) {
             [weak self] event in
             guard let self else { return event }
@@ -297,7 +322,7 @@ final class AppState: ObservableObject {
             }
             return fire(CGKeyCode(event.keyCode)) ? nil : event
         }
-        monitors = [global, local].compactMap { $0 }
+        if let local { monitors.append(local) }
     }
 
     @discardableResult
@@ -370,6 +395,9 @@ final class AppState: ObservableObject {
         let live = Permissions.current()
         if live != permissions {
             permissions = live
+            // Now that it's allowed, the global hotkey monitor can go in
+            // without macOS raising a prompt for it.
+            installHotkeys()
             refreshStatus()
         }
 
