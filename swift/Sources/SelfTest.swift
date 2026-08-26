@@ -216,6 +216,35 @@ enum SelfTest {
             } else {
                 check("waits before the first press", false)
             }
+            startLongInterval()
+        }
+    }
+
+    // ── 1b. an interval past the old 2-second slider ceiling ──
+    private static func startLongInterval() {
+        print("\n— repeat: a 3 s interval, past the old 2 s slider cap —")
+        reset()
+        repeatStartedAt = now()
+        repeater.key = probeKey
+        repeater.interval = 3.0
+        repeater.start()
+        after(3.5) { finishLongInterval() }
+    }
+
+    private static func finishLongInterval() {
+        repeater.stop()
+        after(0.3) {
+            let landed = tapStamps.first.map { ($0 - repeatStartedAt) }
+            print("  engine says it sent \(repeater.fired), "
+                  + "event tap received \(tapSeen)")
+            if let landed {
+                print(String(format: "  press landed %.2fs after Start "
+                             + "(asked for a 3.0s interval)", landed))
+            }
+            // Proves the slider's old 2000ms ceiling was a widget limit,
+            // not an engine one — 3s was never reachable by dragging it.
+            check("interval past the old cap", tapSeen == 1
+                  && (landed.map { $0 >= 2.7 && $0 <= 3.5 } ?? false))
             startPlayback()
         }
     }

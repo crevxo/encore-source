@@ -1,1 +1,1 @@
-{"click_mode":true,"jitter":0,"cap_keys":true,"speed":1.0432937095905173,"spam_key":"e","hk_keycodes":{"spam":24,"stop":39,"play":30,"rec":33},"click_button":"left","cap_moves":true,"loops":"1","cap_clicks":true,"hold":0,"interval":2000,"hk_labels":{"spam":"=","stop":"'","play":"]","rec":"["}}
+{"click_button":"left","hk_keycodes":{"spam":24,"stop":39,"play":30,"rec":33},"speed":0.1,"click_mode":true,"loops":"1","cap_keys":true,"cap_clicks":true,"cap_moves":true,"jitter":0,"interval":2000,"spam_key":"e","hold":0,"hk_labels":{"play":"]","stop":"'","spam":"=","rec":"["}}

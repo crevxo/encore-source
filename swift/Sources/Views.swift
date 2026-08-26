@@ -10,6 +10,13 @@ private let labelColumn: CGFloat = 78
 
 // ─── plain-language descriptions of what the settings will do ─────
 func spellOut(milliseconds ms: Double) -> String {
+    if ms >= 60_000 {
+        let minutes = ms / 60_000
+        if minutes == minutes.rounded() {
+            return "\(Int(minutes)) minute" + (minutes == 1 ? "" : "s")
+        }
+        return String(format: "%.1f minutes", minutes)
+    }
     if ms >= 1000 {
         let seconds = ms / 1000
         if seconds == seconds.rounded() {
@@ -321,7 +328,11 @@ struct RepeatControls: View {
             }
 
             SettingRow(label: "Every") {
-                Slider(value: $state.settings.interval, in: 0...2000)
+                // The slider only needs a bound so it can be dragged; the
+                // number box beside it already accepts anything typed, with
+                // no ceiling. Widened far past what anyone would drag to,
+                // so the slider never feels like a limit either.
+                Slider(value: $state.settings.interval, in: 0...60_000)
                 NumberField(value: $state.settings.interval)
                 Text("milliseconds")
                     .font(bodyFont)
