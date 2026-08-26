@@ -297,6 +297,15 @@ struct RepeatControls: View {
     @ObservedObject var state: AppState
     @State private var showAdvanced = false
 
+    /// The stored value stays in milliseconds — that's the on-disk format
+    /// in settings.json, and what the engine already expects — but seconds
+    /// is what a person actually wants to type or read.
+    private var intervalSeconds: Binding<Double> {
+        Binding(
+            get: { state.settings.interval / 1000 },
+            set: { state.settings.interval = max(0, $0) * 1000 })
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             SettingRow(label: "Send") {
@@ -328,13 +337,14 @@ struct RepeatControls: View {
             }
 
             SettingRow(label: "Every") {
-                // The slider only needs a bound so it can be dragged; the
-                // number box beside it already accepts anything typed, with
-                // no ceiling. Widened far past what anyone would drag to,
-                // so the slider never feels like a limit either.
-                Slider(value: $state.settings.interval, in: 0...60_000)
-                NumberField(value: $state.settings.interval)
-                Text("milliseconds")
+                // No slider: dragging a fixed-range control to hit a
+                // precise number is exactly the annoyance this replaces.
+                // A typed number in seconds has no minimum step and no
+                // ceiling — 0.05 and 300 are both just as reachable.
+                // 3 decimals keeps the same 1ms resolution the old
+                // millisecond field had — 0.001s reads clean, not 0.0009999.
+                NumberField(value: intervalSeconds, decimals: 3, width: 84)
+                Text("seconds")
                     .font(bodyFont)
                     .foregroundStyle(.secondary)
             }
