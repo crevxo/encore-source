@@ -21,24 +21,33 @@ struct Permissions: Equatable {
     /// Everything stays switched off until both are granted.
     var ready: Bool { accessibility && inputMonitoring }
 
+    /// Input Monitoring only. IOHIDCheckAccess never raises a dialog, so
+    /// this is safe to call as often as we like.
+    static func inputMonitoringGranted() -> Bool {
+        IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted
+    }
+
+    /// Accessibility. There is no quiet way to ask: on current macOS
+    /// AXIsProcessTrusted() raises the system dialog by itself, and
+    /// AXIsProcessTrustedWithOptions does too even with prompt:false.
+    /// IOHIDCheckAccess(PostEvent) is quiet but does not track
+    /// Accessibility grants, so it can never see the permission arrive.
+    ///
+    /// So this is the only accurate check, and it is called only at
+    /// moments where a dialog would be unsurprising — launch, returning
+    /// to the app, and pressing Allow — never on a timer.
+    static func accessibilityGranted() -> Bool {
+        AXIsProcessTrusted()
+    }
+
     static func current() -> Permissions {
         // A debug switch so the locked-out state can be inspected on a
         // machine where permission is already granted.
         if CommandLine.arguments.contains("--pretend-no-permission") {
             return Permissions()
         }
-        // Deliberately not AXIsProcessTrusted(). On current macOS that
-        // call raises the system Accessibility dialog by itself — even
-        // AXIsProcessTrustedWithOptions with prompt:false does — and since
-        // this is polled, it re-raised the dialog forever and it never
-        // closed. IOHIDCheckAccess reports the same two permissions and
-        // never prompts: posting events is what Accessibility gates, and
-        // listening is what Input Monitoring gates.
-        return Permissions(
-            accessibility: IOHIDCheckAccess(kIOHIDRequestTypePostEvent)
-                == kIOHIDAccessTypeGranted,
-            inputMonitoring: IOHIDCheckAccess(kIOHIDRequestTypeListenEvent)
-                == kIOHIDAccessTypeGranted)
+        return Permissions(accessibility: accessibilityGranted(),
+                           inputMonitoring: inputMonitoringGranted())
     }
 }
 
@@ -113,6 +122,25 @@ final class AppState: ObservableObject {
             [weak self] _ in
             Task { @MainActor in self?.tick() }
         }
+        // Coming back to Encore is exactly when someone has just been in
+        // System Settings, so that's when the Accessibility state is worth
+        // re-reading. Doing it here rather than on a timer means the system
+        // dialog can only ever appear as a response to switching back.
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification,
+            object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.recheckPermissions() }
+        }
+    }
+
+    /// Re-reads both permissions, Accessibility included, and unlocks the
+    /// app if they have arrived.
+    func recheckPermissions() {
+        let live = Permissions.current()
+        guard live != permissions else { return }
+        permissions = live
+        installHotkeys()
+        refreshStatus()
     }
 
     // ── saving ──
@@ -392,11 +420,12 @@ final class AppState: ObservableObject {
 
         // Poll so the app unlocks the moment permission is granted, with no
         // relaunch and no "try again" button to hunt for.
-        let live = Permissions.current()
-        if live != permissions {
-            permissions = live
-            // Now that it's allowed, the global hotkey monitor can go in
-            // without macOS raising a prompt for it.
+        // Input Monitoring is quiet to check, so the timer watches it.
+        // Accessibility is not — see accessibilityGranted() — so it is
+        // only re-read when the user comes back to the app.
+        let listening = Permissions.inputMonitoringGranted()
+        if listening != permissions.inputMonitoring {
+            permissions.inputMonitoring = listening
             installHotkeys()
             refreshStatus()
         }
@@ -536,10 +565,18 @@ final class AppState: ObservableObject {
         let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue()
                        as String: true] as CFDictionary
         _ = AXIsProcessTrustedWithOptions(options)
+        // If it gets granted while Encore is still frontmost, no
+        // activation follows to notice it, so look again shortly.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            Task { @MainActor in self?.recheckPermissions() }
+        }
     }
 
     func requestInputMonitoring() {
         _ = IOHIDRequestAccess(kIOHIDRequestTypeListenEvent)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            Task { @MainActor in self?.recheckPermissions() }
+        }
     }
 
     func openPrivacySettings(_ anchor: String) {
