@@ -71,14 +71,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         NSApp.activate(ignoringOtherApps: true)
-        // Sending keystrokes and watching for hotkeys both need Accessibility.
-        // Only raise the system prompt when it is actually missing — asking
-        // on every launch when permission is already granted is just noise.
-        if !AXIsProcessTrusted() {
-            let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue()
-                           as String: true] as CFDictionary
-            _ = AXIsProcessTrustedWithOptions(options)
-        }
+        // Deliberately not requesting Accessibility here. Doing it
+        // automatically on every launch means the system's own permission
+        // dialog can appear with no action of the user's behind it — and
+        // since it doesn't track live TCC state, it can sit open across
+        // several relaunches looking stuck even after granting elsewhere.
+        // PermissionGate's "Allow…" button is the one place that asks,
+        // so the dialog only ever shows up because of something the user
+        // just clicked.
         Updater.shared.checkOnLaunch()
     }
 
