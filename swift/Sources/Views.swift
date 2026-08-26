@@ -337,10 +337,11 @@ struct RepeatControls: View {
             }
 
             SettingRow(label: "Every") {
-                // No slider: dragging a fixed-range control to hit a
-                // precise number is exactly the annoyance this replaces.
-                // A typed number in seconds has no minimum step and no
-                // ceiling — 0.05 and 300 are both just as reachable.
+                // The slider is for quick, rough adjustment; the number
+                // box beside it is what actually has no cap and no
+                // minimum step — 0.05 and 300 are both just as typeable
+                // regardless of where the slider's range ends.
+                Slider(value: intervalSeconds, in: 0...60)
                 // 3 decimals keeps the same 1ms resolution the old
                 // millisecond field had — 0.001s reads clean, not 0.0009999.
                 NumberField(value: intervalSeconds, decimals: 3, width: 84)
