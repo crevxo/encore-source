@@ -1,21 +1,21 @@
 # Encore
 
 A macro recorder for macOS. Record what you do once, play it back as many
-times as you like. It also does plain repetition — one key or click, sent on
-an interval — without recording anything.
+times as you like. It also does plain repetition -- one key or click, sent on
+an interval -- without recording anything.
 
 ## The two modes
 
-**Repeat** — pick a key or a mouse button, set how often it fires, and press
+**Repeat** -- pick a key or a mouse button, set how often it fires, and press
 the play hotkey. Good for anything that just needs the same input over and
 over. Interval, a random amount of variation, and how long each press is held
 are all adjustable.
 
-**Record** — press the record hotkey, do the thing, press it again to stop.
+**Record** -- press the record hotkey, do the thing, press it again to stop.
 Encore captures keystrokes, clicks and scrolling, and optionally mouse
 movement. Play it back at normal speed, faster, or slower, once or on a loop.
 
-Recordings can be saved to a library — double-click a row to load it, point at
+Recordings can be saved to a library -- double-click a row to load it, point at
 one to delete it.
 
 ## Hotkeys
@@ -38,5 +38,5 @@ status so you can tell whether macOS actually took it.
 Produces `swift/build/Encore.app`. Ad-hoc signed, so the first launch needs a
 right-click ▸ Open.
 
-Settings live in `settings.json` and saved macros in `macros/` — both plain
+Settings live in `settings.json` and saved macros in `macros/` -- both plain
 JSON, editable by hand.
