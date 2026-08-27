@@ -644,20 +644,84 @@ struct UndoBar: View {
     }
 }
 
+private enum AppVersion {
+    static var current: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "3.8"
+    }
+}
+
+private struct VersionHistorySheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    private let releases: [(version: String, note: String)] = [
+        ("3.8", "Added a built-in version history."),
+        ("3.7", "Refined permission detection and the permission gate."),
+        ("3.6", "Stopped repeated system permission prompts."),
+        ("3.5", "Permission prompts now happen only when you choose Allow."),
+        ("3.4", "Brought back the interval slider in seconds."),
+        ("3.2", "Removed the autoclick interval ceiling."),
+        ("3.1", "Added update checks, a running-logo glow, and start delay."),
+        ("1.0", "First public Encore release.")
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Encore")
+                .font(bodyStrong)
+            Text("Version \(AppVersion.current)")
+                .font(smallFont)
+                .foregroundStyle(.secondary)
+
+            Divider()
+
+            VStack(alignment: .leading, spacing: 11) {
+                ForEach(releases, id: \.version) { release in
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text("v\(release.version)")
+                            .font(bodyStrong)
+                            .frame(width: 34, alignment: .leading)
+                        Text(release.note)
+                            .font(smallFont)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+
+            HStack {
+                Spacer()
+                Button("Done") { dismiss() }
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(18)
+        .frame(width: 400)
+    }
+}
+
 struct RootView: View {
     @ObservedObject var state: AppState
     @State private var selection: MacroInfo.ID?
     @State private var showHotkeys = false
+    @State private var showVersionHistory = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             UpdateBanner()
-            if state.permissions.ready {
-                HStack(spacing: 8) {
+            HStack(spacing: 8) {
+                if state.permissions.ready {
                     ForEach(Mode.allCases) { m in
                         ModeButton(mode: m, current: $state.mode)
                     }
-                    Spacer()
+                }
+                Spacer()
+                Button {
+                    showVersionHistory = true
+                } label: {
+                    Text("v\\(AppVersion.current)")
+                        .font(smallFont)
+                }
+                .buttonStyle(.link)
+                if state.permissions.ready {
                     Button {
                         showHotkeys = true
                     } label: {
@@ -666,7 +730,8 @@ struct RootView: View {
                     }
                     .buttonStyle(.link)
                 }
-
+            }
+            if state.permissions.ready {
                 switch state.mode {
                 case .repeatKey:
                     RepeatStage(state: state)
@@ -687,6 +752,7 @@ struct RootView: View {
         .frame(width: 520)
         .animation(.easeInOut(duration: 0.15), value: state.undoOffer?.id)
         .sheet(isPresented: $showHotkeys) { HotkeySheet(state: state) }
+        .sheet(isPresented: $showVersionHistory) { VersionHistorySheet() }
         .onAppear {
             if let only = diagnosticTab {
                 state.mode = only == 0 ? .repeatKey : .macro
