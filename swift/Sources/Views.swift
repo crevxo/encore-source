@@ -370,12 +370,6 @@ struct RepeatControls: View {
                             .font(bodyFont)
                             .foregroundStyle(.secondary)
                     }
-                    SettingRow(label: "Failsafe") {
-                        Toggle("Stop if Mac falls behind", isOn: $state.settings.stopOnLag)
-                        Text("after 2 seconds")
-                            .font(smallFont)
-                            .foregroundStyle(.secondary)
-                    }
                 }
                 .padding(.top, 8)
             } label: {
@@ -486,7 +480,7 @@ struct MacroControls: View {
     }
 }
 
-// ─── hotkeys, kept out of the way until asked for ─────────────────
+// ─── controls, kept out of the way until asked for ────────────────
 struct HotkeySheet: View {
     @ObservedObject var state: AppState
     @Environment(\.dismiss) private var dismiss
@@ -496,7 +490,7 @@ struct HotkeySheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Hotkeys")
+            Text("Controls")
                 .font(bodyStrong)
             Text("These work anywhere, including full-screen games.")
                 .font(smallFont)
@@ -514,6 +508,14 @@ struct HotkeySheet: View {
             }
 
             Text(Self.bindingHelp)
+                .font(smallFont)
+                .foregroundStyle(.secondary)
+
+            Divider()
+
+            Toggle("Stop if Mac falls behind", isOn: $state.settings.stopOnLag)
+                .font(bodyFont)
+            Text("Failsafe — stops repeating after a 2-second scheduling stall.")
                 .font(smallFont)
                 .foregroundStyle(.secondary)
 
@@ -651,15 +653,14 @@ struct RootView: View {
                         .font(smallFont)
                 }
                 .buttonStyle(.link)
-                if state.permissions.ready {
-                    Button {
-                        showHotkeys = true
-                    } label: {
-                        Text("Hotkeys")
-                            .font(smallFont)
-                    }
-                    .buttonStyle(.link)
+                Button {
+                    showHotkeys = true
+                } label: {
+                    Image(systemName: "gearshape")
+                        .font(bodyFont)
                 }
+                .buttonStyle(.borderless)
+                .help("Controls and hotkeys")
             }
             switch state.mode {
             case .repeatKey:
