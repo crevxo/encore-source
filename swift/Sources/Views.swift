@@ -630,10 +630,8 @@ struct RootView: View {
         VStack(alignment: .leading, spacing: 12) {
             UpdateBanner()
             HStack(spacing: 8) {
-                if state.permissions.ready {
-                    ForEach(Mode.allCases) { m in
-                        ModeButton(mode: m, current: $state.mode)
-                    }
+                ForEach(Mode.allCases) { m in
+                    ModeButton(mode: m, current: $state.mode)
                 }
                 Spacer()
                 Button {
