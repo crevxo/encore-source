@@ -3,6 +3,7 @@
 
 # Xcode is installed but its licence has not been accepted, which blocks
 # builds. Use the Command Line Tools toolchain, which needs no licence step.
+# This local certificate keeps macOS TCC's app identity stable across builds.
 export DEVELOPER_DIR=/Library/Developer/CommandLineTools
 
 set -e
@@ -29,8 +30,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>CFBundleName</key><string>Encore</string>
     <key>CFBundleDisplayName</key><string>Encore</string>
     <key>CFBundleIdentifier</key><string>com.santiago.encore</string>
-    <key>CFBundleVersion</key><string>4.0</string>
-    <key>CFBundleShortVersionString</key><string>4.0</string>
+    <key>CFBundleVersion</key><string>4.1</string>
+    <key>CFBundleShortVersionString</key><string>4.1</string>
     <key>CFBundleExecutable</key><string>Encore</string>
     <key>CFBundleIconFile</key><string>Encore</string>
     <key>CFBundlePackageType</key><string>APPL</string>
@@ -41,5 +42,5 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 </plist>
 PLIST
 
-codesign --force --sign - --identifier com.santiago.encore "$APP"
+codesign --force --sign "Sweep Local Signing" --identifier com.santiago.encore "$APP"
 echo "built $APP"
