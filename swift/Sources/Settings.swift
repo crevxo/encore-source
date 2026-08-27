@@ -44,6 +44,7 @@ struct Settings: Codable, Equatable {
     var hold: Double = 0
     var clickMode = false
     var clickButton = "left"
+    var stopOnLag = true
     var speed: Double = 1
     var loops = "1"
     var captureKeys = true
@@ -57,6 +58,7 @@ struct Settings: Codable, Equatable {
         case interval, jitter, hold
         case clickMode = "click_mode"
         case clickButton = "click_button"
+        case stopOnLag = "stop_on_lag"
         case speed, loops
         case captureKeys = "cap_keys"
         case captureClicks = "cap_clicks"
@@ -86,6 +88,7 @@ struct Settings: Codable, Equatable {
         clickMode = try c.decodeIfPresent(Bool.self, forKey: .clickMode) ?? false
         clickButton = try c.decodeIfPresent(String.self,
                                             forKey: .clickButton) ?? "left"
+        stopOnLag = try c.decodeIfPresent(Bool.self, forKey: .stopOnLag) ?? true
         speed = try c.decodeIfPresent(Double.self, forKey: .speed) ?? 1
         loops = try c.decodeIfPresent(String.self, forKey: .loops) ?? "1"
         captureKeys = try c.decodeIfPresent(Bool.self, forKey: .captureKeys) ?? true

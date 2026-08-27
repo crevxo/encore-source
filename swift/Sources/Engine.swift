@@ -113,12 +113,14 @@ enum MacroFile {
 
 // ─── repeat one key or click ──────────────────────────────────────
 final class Repeater {
+    static let lagLimit: TimeInterval = 2
     var key = "e"
     var interval = 0.05
     var jitter = 0.0
     var hold = 0.0
     var clickMode = false
     var clickButton = "left"
+    var stopOnLag = true
     private(set) var running = false
     /// How many repeats have actually gone out, and when the next one is
     /// due. The interface reads these to show the work as it happens.
@@ -127,6 +129,7 @@ final class Repeater {
     private let counterLock = NSLock()
     private var _fired = 0
     private var _nextDue: TimeInterval = 0
+    private var _stoppedForLag = false
 
     var fired: Int {
         counterLock.lock(); defer { counterLock.unlock() }
@@ -136,6 +139,11 @@ final class Repeater {
     var nextDue: TimeInterval {
         counterLock.lock(); defer { counterLock.unlock() }
         return _nextDue
+    }
+
+    var stoppedForLag: Bool {
+        counterLock.lock(); defer { counterLock.unlock() }
+        return _stoppedForLag
     }
 
     func toggle() { running ? stop() : start() }
@@ -158,6 +166,7 @@ final class Repeater {
         counterLock.lock()
         _fired = 0
         _nextDue = now()
+        _stoppedForLag = false
         counterLock.unlock()
         running = true
         let thread = Thread { [self] in loop(downEvent, upEvent) }
@@ -168,6 +177,7 @@ final class Repeater {
     private func loop(_ down: CGEvent, _ up: CGEvent) {
         let interval = self.interval, jitter = self.jitter, hold = self.hold
         let click = self.clickMode
+        let stopOnLag = self.stopOnLag
         var due = now()
         while running {
             // Wait out the interval before every press, the first one
@@ -182,6 +192,10 @@ final class Repeater {
                 counterLock.lock(); _nextDue = due; counterLock.unlock()
                 Thread.sleep(forTimeInterval: gap)
             } else {
+                if stopOnLag && -gap >= Self.lagLimit {
+                    stopForLag()
+                    return
+                }
                 // The machine was busy. Resume at the requested rate rather
                 // than firing a catch-up burst to "make up" lost repeats.
                 due = now() + period
@@ -189,6 +203,10 @@ final class Repeater {
                 if period > 0 { Thread.sleep(forTimeInterval: period) }
             }
             guard running else { return }
+            if stopOnLag && now() - due >= Self.lagLimit {
+                stopForLag()
+                return
+            }
 
             if click {
                 let p = Synth.cursor()      // click wherever the cursor is
@@ -200,6 +218,14 @@ final class Repeater {
             Synth.post(up)
             counterLock.lock(); _fired += 1; counterLock.unlock()
         }
+    }
+
+    private func stopForLag() {
+        running = false
+        counterLock.lock()
+        _stoppedForLag = true
+        _nextDue = 0
+        counterLock.unlock()
     }
 }
 

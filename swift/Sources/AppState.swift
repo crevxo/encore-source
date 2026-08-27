@@ -120,6 +120,8 @@ final class AppState: ObservableObject {
     @Published private(set) var keyboardBlocked = false
     @Published private(set) var permissions = Permissions()
     @Published var permissionNotice: PermissionNotice?
+    @Published var confirmFastAutoclick = false
+    @Published private(set) var failsafeTriggered = false
     /// Non-nil while the user is picking a new key for that action.
     @Published var binding: Action?
 
@@ -234,11 +236,22 @@ final class AppState: ObservableObject {
             repeater.hold = max(0, settings.hold) / 1000
             repeater.clickMode = settings.clickMode
             repeater.clickButton = settings.clickButton
+            repeater.stopOnLag = settings.stopOnLag
         }
         repeater.toggle()
         firedCount = 0
         nextFireIn = 0
         afterTransport()
+    }
+
+    func requestRepeatToggle() {
+        if repeater.running {
+            toggleRepeat()
+        } else if settings.clickMode && settings.interval < 100 {
+            confirmFastAutoclick = true
+        } else {
+            toggleRepeat()
+        }
     }
 
     func toggleRecord() {
@@ -442,7 +455,7 @@ final class AppState: ObservableObject {
             if isRepeating && action != .repeatKey { return true }
         }
         switch action {
-        case .repeatKey: toggleRepeat()
+        case .repeatKey: requestRepeatToggle()
         case .record: toggleRecord()
         case .play: togglePlay()
         case .stopAll: stopEverything()
@@ -521,6 +534,12 @@ final class AppState: ObservableObject {
         isRecording = recorder.recording
         isPlaying = player.playing
         lastState = [isRepeating, isRecording, isPlaying]
+        if repeater.stoppedForLag {
+            failsafeTriggered = true
+            setStatus("Stopped — your Mac fell behind", .idle)
+        } else if isRepeating {
+            failsafeTriggered = false
+        }
         if !isRecording {
             eventCount = recorder.events.count
             macroDuration = recorder.duration

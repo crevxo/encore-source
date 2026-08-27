@@ -162,6 +162,10 @@ struct RepeatStage: View {
             } else if state.keyboardBlocked && !state.settings.clickMode {
                 StageLine(headline: "Keystrokes are blocked",
                           detail: blockedWarning, caution: true)
+            } else if state.failsafeTriggered {
+                StageLine(headline: "Stopped to protect your Mac",
+                          detail: "Encore detected a scheduling stall longer than 2 seconds.",
+                          caution: true)
             } else {
                 StageLine(
                     headline: rule,
@@ -364,6 +368,12 @@ struct RepeatControls: View {
                         NumberField(value: $state.settings.hold)
                         Text("milliseconds")
                             .font(bodyFont)
+                            .foregroundStyle(.secondary)
+                    }
+                    SettingRow(label: "Failsafe") {
+                        Toggle("Stop if Mac falls behind", isOn: $state.settings.stopOnLag)
+                        Text("after 2 seconds")
+                            .font(smallFont)
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -680,6 +690,12 @@ struct RootView: View {
                 secondaryButton: .cancel(Text("Later"))
             )
         }
+        .alert("Start autoclicker this fast?", isPresented: $state.confirmFastAutoclick) {
+            Button("Start") { state.toggleRepeat() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This will click more than 10 times per second. It can make your Mac hard to control. The Stop hotkey remains available.")
+        }
         .onAppear {
             if let only = diagnosticTab {
                 state.mode = only == 0 ? .repeatKey : .macro
@@ -692,7 +708,7 @@ struct RootView: View {
         case .repeatKey:
             HStack(spacing: 10) {
                 Button(state.isRepeating ? "Stop" : "Start") {
-                    state.toggleRepeat()
+                    state.requestRepeatToggle()
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(state.isRepeating ? Color.red : Color.accentColor)
