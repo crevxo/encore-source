@@ -3,11 +3,14 @@ import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ note: Notification) {
+        let exporting = CommandLine.arguments.contains("--export-preview")
+            || CommandLine.arguments.contains("--export-icons")
         let headless = CommandLine.arguments.contains("--dump-layout")
             || CommandLine.arguments.contains("--self-test")
             || CommandLine.arguments.contains("--emit-probe")
             || CommandLine.arguments.contains("--verify-gate")
             || CommandLine.arguments.contains("--report-permissions")
+            || exporting
         NSApp.setActivationPolicy(headless ? .accessory : .regular)
         if CommandLine.arguments.contains("--dump-layout") {
             DispatchQueue.main.async {
@@ -23,13 +26,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if let index = CommandLine.arguments.firstIndex(of: "--export-preview"),
            index + 1 < CommandLine.arguments.count {
-            IconArt.exportPreview(to: CommandLine.arguments[index + 1])
-            exit(0)
+            DispatchQueue.main.async {
+                IconArt.exportPreview(to: CommandLine.arguments[index + 1])
+                NSApp.terminate(nil)
+            }
+            return
         }
         if let index = CommandLine.arguments.firstIndex(of: "--export-icons"),
            index + 1 < CommandLine.arguments.count {
-            IconArt.exportIconset(to: CommandLine.arguments[index + 1])
-            exit(0)
+            DispatchQueue.main.async {
+                IconArt.exportIconset(to: CommandLine.arguments[index + 1])
+                NSApp.terminate(nil)
+            }
+            return
         }
         if let index = CommandLine.arguments.firstIndex(
                 of: "--report-permissions"),
@@ -71,14 +80,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         NSApp.activate(ignoringOtherApps: true)
-        // Deliberately not requesting Accessibility here. Doing it
-        // automatically on every launch means the system's own permission
-        // dialog can appear with no action of the user's behind it — and
-        // since it doesn't track live TCC state, it can sit open across
-        // several relaunches looking stuck even after granting elsewhere.
-        // PermissionGate's "Allow…" button is the one place that asks,
-        // so the dialog only ever shows up because of something the user
-        // just clicked.
         Updater.shared.checkOnLaunch()
     }
 

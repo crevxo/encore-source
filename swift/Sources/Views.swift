@@ -529,77 +529,6 @@ struct HotkeySheet: View {
     }
 }
 
-/// One permission, its state, and the way to grant it.
-struct PermissionRow: View {
-    let name: String
-    let purpose: String
-    let granted: Bool
-    let grant: () -> Void
-    let reveal: () -> Void
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Circle()
-                .fill(granted ? Color.green : Color.secondary.opacity(0.45))
-                .frame(width: 8, height: 8)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(name).font(bodyStrong)
-                Text(purpose).font(smallFont).foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 8)
-            if granted {
-                Text("Allowed").font(smallFont).foregroundStyle(.green)
-            } else {
-                Button("Allow…") { grant(); reveal() }
-                    .font(smallFont)
-            }
-        }
-    }
-}
-
-/// Shown instead of the controls until Encore is actually allowed to work.
-/// Nothing behind it runs, so there is nothing to tease.
-struct PermissionGate: View {
-    @ObservedObject var state: AppState
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            StageLine(
-                headline: "Encore needs your permission",
-                detail: "It types and clicks on your behalf, and listens for "
-                      + "your hotkeys. macOS requires you to allow both "
-                      + "before either can happen.",
-                caution: false)
-
-            Divider()
-
-            PermissionRow(
-                name: "Accessibility",
-                purpose: "lets Encore send keystrokes and clicks",
-                granted: state.permissions.accessibility,
-                grant: { state.requestAccessibility() },
-                reveal: { state.openPrivacySettings("Privacy_Accessibility") })
-
-            PermissionRow(
-                name: "Input Monitoring",
-                purpose: "lets Encore record what you do and hear its hotkeys",
-                granted: state.permissions.inputMonitoring,
-                grant: { state.requestInputMonitoring() },
-                reveal: { state.openPrivacySettings("Privacy_ListenEvent") })
-
-            Divider()
-
-            Text("Repeating, recording, playback and hotkeys all stay switched "
-                 + "off until both are allowed. Encore unlocks itself the "
-                 + "moment they are — no relaunch needed. If Input Monitoring "
-                 + "will not stick, quit Encore and open it again.")
-                .font(smallFont)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-}
-
 // ─── the window ───────────────────────────────────────────────────
 struct ModeButton: View {
     let mode: Mode
@@ -646,7 +575,7 @@ struct UndoBar: View {
 
 private enum AppVersion {
     static var current: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "4.1"
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.0"
     }
 }
 
@@ -654,17 +583,7 @@ private struct VersionHistorySheet: View {
     @Environment(\.dismiss) private var dismiss
 
     private let releases: [(version: String, note: String)] = [
-        ("4.1", "Keeps the macOS permission identity stable across updates."),
-        ("4.0", "Uses native macOS permission requests instead of a custom gate."),
-        ("3.9", "Permissions now update as soon as macOS grants them."),
-        ("3.8", "Added a built-in version history."),
-        ("3.7", "Refined permission detection and the permission gate."),
-        ("3.6", "Stopped repeated system permission prompts."),
-        ("3.5", "Permission prompts now happen only when you choose Allow."),
-        ("3.4", "Brought back the interval slider in seconds."),
-        ("3.2", "Removed the autoclick interval ceiling."),
-        ("3.1", "Added update checks, a running-logo glow, and start delay."),
-        ("1.0", "First public Encore release.")
+        ("2.0", "Clean release line with native macOS permission requests.")
     ]
 
     var body: some View {
@@ -720,7 +639,7 @@ struct RootView: View {
                 Button {
                     showVersionHistory = true
                 } label: {
-                    Text("v\\(AppVersion.current)")
+                    Text("v\(AppVersion.current)")
                         .font(smallFont)
                 }
                 .buttonStyle(.link)
@@ -746,11 +665,6 @@ struct RootView: View {
             Divider()
             footer
 
-            if !state.permissions.ready {
-                Text("Waiting for macOS to grant both permissions…")
-                    .font(smallFont)
-                    .foregroundStyle(.secondary)
-            }
             UndoBar(state: state)
         }
         .padding(16)

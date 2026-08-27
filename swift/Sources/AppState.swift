@@ -103,6 +103,9 @@ final class AppState: ObservableObject {
     private var iconTimer: Timer?
     private var iconStep = 0
     private var iconStateKey = ""
+    private var requestedAccessibility = false
+    private var requestedInputMonitoring = false
+    private let interactiveLaunch = CommandLine.arguments.count == 1
     private static let iconFrameCount = 20
     private static let iconSize: CGFloat = 224
 
@@ -117,19 +120,21 @@ final class AppState: ObservableObject {
             [weak self] _ in
             Task { @MainActor in self?.tick() }
         }
-        if CommandLine.arguments.count == 1 {
+        if interactiveLaunch {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-                self?.requestMissingPermissions()
+                self?.beginPermissionFlow()
             }
         }
-        // Coming back to Encore is exactly when someone has just been in
-        // System Settings, so that's when the Accessibility state is worth
-        // re-reading. Doing it here rather than on a timer means the system
-        // dialog can only ever appear as a response to switching back.
+        // macOS brings Encore forward after its own permission prompts and
+        // after a trip to System Settings. That is the one useful moment to
+        // read the switches again — never in a background polling loop.
         NotificationCenter.default.addObserver(
             forName: NSApplication.didBecomeActiveNotification,
             object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.recheckPermissions() }
+            Task { @MainActor in
+                guard let self, self.interactiveLaunch else { return }
+                self.continuePermissionFlow()
+            }
         }
     }
 
@@ -141,6 +146,30 @@ final class AppState: ObservableObject {
         permissions = live
         installHotkeys()
         refreshStatus()
+    }
+
+    private func beginPermissionFlow() {
+        recheckPermissions()
+        requestNextMissingPermission()
+    }
+
+    private func continuePermissionFlow() {
+        recheckPermissions()
+        requestNextMissingPermission()
+    }
+
+    /// Each native dialog may appear once per launch, never in a loop.
+    private func requestNextMissingPermission() {
+        guard !permissions.ready else { return }
+        if !permissions.accessibility && !requestedAccessibility {
+            requestedAccessibility = true
+            requestAccessibility()
+            return
+        }
+        if !permissions.inputMonitoring && !requestedInputMonitoring {
+            requestedInputMonitoring = true
+            requestInputMonitoring()
+        }
     }
 
     // ── saving ──
@@ -418,12 +447,6 @@ final class AppState: ObservableObject {
         let blocked = Synth.keyboardBlocked
         if blocked != keyboardBlocked { keyboardBlocked = blocked }
 
-        // Both status checks are silent. Keep watching while locked so
-        // granting either switch in System Settings unlocks Encore at once.
-        if !permissions.ready {
-            recheckPermissions()
-        }
-
         // Live readouts — the whole point of the main panel.
         if repeater.running {
             firedCount = repeater.fired
@@ -555,19 +578,6 @@ final class AppState: ObservableObject {
     }
 
     // ── permissions ──
-    private func requestMissingPermissions() {
-        guard !permissions.ready else { return }
-        if !permissions.accessibility {
-            requestAccessibility()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
-                guard let self, !self.permissions.inputMonitoring else { return }
-                self.requestInputMonitoring()
-            }
-        } else if !permissions.inputMonitoring {
-            requestInputMonitoring()
-        }
-    }
-
     func requestAccessibility() {
         let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue()
                        as String: true] as CFDictionary
@@ -575,21 +585,14 @@ final class AppState: ObservableObject {
         // If it gets granted while Encore is still frontmost, no
         // activation follows to notice it, so look again shortly.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
-            Task { @MainActor in self?.recheckPermissions() }
+            Task { @MainActor in self?.continuePermissionFlow() }
         }
     }
 
     func requestInputMonitoring() {
         _ = IOHIDRequestAccess(kIOHIDRequestTypeListenEvent)
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
-            Task { @MainActor in self?.recheckPermissions() }
-        }
-    }
-
-    func openPrivacySettings(_ anchor: String) {
-        let base = "x-apple.systempreferences:com.apple.preference.security?"
-        if let url = URL(string: base + anchor) {
-            NSWorkspace.shared.open(url)
+            Task { @MainActor in self?.continuePermissionFlow() }
         }
     }
 
