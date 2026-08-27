@@ -646,7 +646,7 @@ struct UndoBar: View {
 
 private enum AppVersion {
     static var current: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "3.8"
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "3.9"
     }
 }
 
@@ -654,6 +654,7 @@ private struct VersionHistorySheet: View {
     @Environment(\.dismiss) private var dismiss
 
     private let releases: [(version: String, note: String)] = [
+        ("3.9", "Permissions now update as soon as macOS grants them."),
         ("3.8", "Added a built-in version history."),
         ("3.7", "Refined permission detection and the permission gate."),
         ("3.6", "Stopped repeated system permission prompts."),

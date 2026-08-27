@@ -27,15 +27,10 @@ struct Permissions: Equatable {
         IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted
     }
 
-    /// Accessibility. There is no quiet way to ask: on current macOS
-    /// AXIsProcessTrusted() raises the system dialog by itself, and
-    /// AXIsProcessTrustedWithOptions does too even with prompt:false.
-    /// IOHIDCheckAccess(PostEvent) is quiet but does not track
-    /// Accessibility grants, so it can never see the permission arrive.
-    ///
-    /// So this is the only accurate check, and it is called only at
-    /// moments where a dialog would be unsurprising — launch, returning
-    /// to the app, and pressing Allow — never on a timer.
+    /// This is a silent status check. It never requests permission; the
+    /// explicit Allow button is still the only thing that can do that.
+    /// Reading it repeatedly means the gate opens as soon as System
+    /// Settings records a grant, even while Encore remains in front.
     static func accessibilityGranted() -> Bool {
         AXIsProcessTrusted()
     }
@@ -418,16 +413,10 @@ final class AppState: ObservableObject {
         let blocked = Synth.keyboardBlocked
         if blocked != keyboardBlocked { keyboardBlocked = blocked }
 
-        // Poll so the app unlocks the moment permission is granted, with no
-        // relaunch and no "try again" button to hunt for.
-        // Input Monitoring is quiet to check, so the timer watches it.
-        // Accessibility is not — see accessibilityGranted() — so it is
-        // only re-read when the user comes back to the app.
-        let listening = Permissions.inputMonitoringGranted()
-        if listening != permissions.inputMonitoring {
-            permissions.inputMonitoring = listening
-            installHotkeys()
-            refreshStatus()
+        // Both status checks are silent. Keep watching while locked so
+        // granting either switch in System Settings unlocks Encore at once.
+        if !permissions.ready {
+            recheckPermissions()
         }
 
         // Live readouts — the whole point of the main panel.
