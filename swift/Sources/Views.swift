@@ -670,6 +670,16 @@ struct RootView: View {
         .animation(.easeInOut(duration: 0.15), value: state.undoOffer?.id)
         .sheet(isPresented: $showHotkeys) { HotkeySheet(state: state) }
         .sheet(isPresented: $showVersionHistory) { VersionHistorySheet() }
+        .alert(item: $state.permissionNotice) { notice in
+            Alert(
+                title: Text(notice.title),
+                message: Text(notice.message),
+                primaryButton: .default(Text("Open Settings")) {
+                    state.openPermissionSettings(notice)
+                },
+                secondaryButton: .cancel(Text("Later"))
+            )
+        }
         .onAppear {
             if let only = diagnosticTab {
                 state.mode = only == 0 ? .repeatKey : .macro

@@ -12,6 +12,41 @@ struct MacroInfo: Identifiable, Equatable {
 
 enum StatusKind { case idle, running, recording, binding }
 
+enum PermissionNotice: Identifiable {
+    case accessibility
+    case inputMonitoring
+
+    var id: String {
+        switch self {
+        case .accessibility: return "accessibility"
+        case .inputMonitoring: return "input-monitoring"
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .accessibility: return "Accessibility is needed"
+        case .inputMonitoring: return "Input Monitoring is needed"
+        }
+    }
+
+    var message: String {
+        switch self {
+        case .accessibility:
+            return "Allow Encore to send keystrokes and clicks, then try again."
+        case .inputMonitoring:
+            return "Allow Encore to hear your keyboard and mouse input so it can record a macro."
+        }
+    }
+
+    var settingsAnchor: String {
+        switch self {
+        case .accessibility: return "Privacy_Accessibility"
+        case .inputMonitoring: return "Privacy_ListenEvent"
+        }
+    }
+}
+
 /// Encore cannot do anything useful without both of these, so it does
 /// nothing at all until it has them.
 struct Permissions: Equatable {
@@ -84,6 +119,7 @@ final class AppState: ObservableObject {
     /// True while macOS is refusing synthetic keystrokes.
     @Published private(set) var keyboardBlocked = false
     @Published private(set) var permissions = Permissions()
+    @Published var permissionNotice: PermissionNotice?
     /// Non-nil while the user is picking a new key for that action.
     @Published var binding: Action?
 
@@ -189,7 +225,7 @@ final class AppState: ObservableObject {
 
     // ── transport ──
     func toggleRepeat() {
-        guard permissions.ready else { return }
+        guard canUseEncore() else { return }
         if !repeater.running {
             stopOthers(keep: .repeatKey)
             repeater.key = settings.repeatKey.isEmpty ? "e" : settings.repeatKey
@@ -206,7 +242,7 @@ final class AppState: ObservableObject {
     }
 
     func toggleRecord() {
-        guard permissions.ready else { return }
+        guard canUseEncore() else { return }
         if recorder.recording {
             recorder.stop()
         } else {
@@ -219,7 +255,7 @@ final class AppState: ObservableObject {
     }
 
     func togglePlay() {
-        guard permissions.ready else { return }
+        guard canUseEncore() else { return }
         if player.playing {
             player.stop()
         } else {
@@ -233,6 +269,15 @@ final class AppState: ObservableObject {
     func stopEverything() {
         stopOthers(keep: nil)
         afterTransport()
+    }
+
+    private func canUseEncore() -> Bool {
+        guard permissions.ready else {
+            permissionNotice = permissions.accessibility
+                ? .inputMonitoring : .accessibility
+            return false
+        }
+        return true
     }
 
     func clearRecording() {
@@ -593,6 +638,13 @@ final class AppState: ObservableObject {
         _ = IOHIDRequestAccess(kIOHIDRequestTypeListenEvent)
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
             Task { @MainActor in self?.continuePermissionFlow() }
+        }
+    }
+
+    func openPermissionSettings(_ notice: PermissionNotice) {
+        let base = "x-apple.systempreferences:com.apple.preference.security?"
+        if let url = URL(string: base + notice.settingsAnchor) {
+            NSWorkspace.shared.open(url)
         }
     }
 
