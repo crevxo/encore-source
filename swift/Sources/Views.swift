@@ -732,20 +732,22 @@ struct RootView: View {
                     .buttonStyle(.link)
                 }
             }
-            if state.permissions.ready {
-                switch state.mode {
-                case .repeatKey:
-                    RepeatStage(state: state)
-                    RepeatControls(state: state)
-                case .macro:
-                    MacroStage(state: state)
-                    MacroControls(state: state, selection: $selection)
-                }
+            switch state.mode {
+            case .repeatKey:
+                RepeatStage(state: state)
+                RepeatControls(state: state)
+            case .macro:
+                MacroStage(state: state)
+                MacroControls(state: state, selection: $selection)
+            }
 
-                Divider()
-                footer
-            } else {
-                PermissionGate(state: state)
+            Divider()
+            footer
+
+            if !state.permissions.ready {
+                Text("Waiting for macOS to grant both permissions…")
+                    .font(smallFont)
+                    .foregroundStyle(.secondary)
             }
             UndoBar(state: state)
         }

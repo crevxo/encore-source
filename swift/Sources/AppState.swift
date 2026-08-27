@@ -117,6 +117,11 @@ final class AppState: ObservableObject {
             [weak self] _ in
             Task { @MainActor in self?.tick() }
         }
+        if CommandLine.arguments.count == 1 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                self?.requestMissingPermissions()
+            }
+        }
         // Coming back to Encore is exactly when someone has just been in
         // System Settings, so that's when the Accessibility state is worth
         // re-reading. Doing it here rather than on a timer means the system
@@ -550,6 +555,19 @@ final class AppState: ObservableObject {
     }
 
     // ── permissions ──
+    private func requestMissingPermissions() {
+        guard !permissions.ready else { return }
+        if !permissions.accessibility {
+            requestAccessibility()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
+                guard let self, !self.permissions.inputMonitoring else { return }
+                self.requestInputMonitoring()
+            }
+        } else if !permissions.inputMonitoring {
+            requestInputMonitoring()
+        }
+    }
+
     func requestAccessibility() {
         let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue()
                        as String: true] as CFDictionary
