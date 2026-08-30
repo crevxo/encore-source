@@ -45,6 +45,8 @@ struct Settings: Codable, Equatable {
     var clickMode = false
     var clickButton = "left"
     var stopOnLag = true
+    /// Seconds of scheduling stall before the failsafe trips.
+    var lagLimit: Double = 2
     var speed: Double = 1
     var loops = "1"
     var captureKeys = true
@@ -59,6 +61,7 @@ struct Settings: Codable, Equatable {
         case clickMode = "click_mode"
         case clickButton = "click_button"
         case stopOnLag = "stop_on_lag"
+        case lagLimit = "lag_limit"
         case speed, loops
         case captureKeys = "cap_keys"
         case captureClicks = "cap_clicks"
@@ -89,6 +92,7 @@ struct Settings: Codable, Equatable {
         clickButton = try c.decodeIfPresent(String.self,
                                             forKey: .clickButton) ?? "left"
         stopOnLag = try c.decodeIfPresent(Bool.self, forKey: .stopOnLag) ?? true
+        lagLimit = try c.decodeIfPresent(Double.self, forKey: .lagLimit) ?? 2
         speed = try c.decodeIfPresent(Double.self, forKey: .speed) ?? 1
         loops = try c.decodeIfPresent(String.self, forKey: .loops) ?? "1"
         captureKeys = try c.decodeIfPresent(Bool.self, forKey: .captureKeys) ?? true

@@ -121,6 +121,16 @@ final class AppState: ObservableObject {
     @Published private(set) var permissions = Permissions()
     @Published var permissionNotice: PermissionNotice?
     @Published var confirmFastAutoclick = false
+    /// Agreeing once covers the whole session — the warning is about
+    /// understanding the risk, and you only need to understand it once.
+    /// Deliberately not persisted: a new launch is a fair time to re-warn.
+    private var fastRateAcknowledged = false
+    /// What the interval was before it went fast, so declining can put it
+    /// back rather than leaving a value the user just refused.
+    private var intervalBeforeFast: Double = AppState.fastThreshold
+
+    /// Clicks quicker than this are worth a word of warning.
+    static let fastThreshold: Double = 100
     @Published private(set) var failsafeTriggered = false
     /// Non-nil while the user is picking a new key for that action.
     @Published var binding: Action?
@@ -237,6 +247,7 @@ final class AppState: ObservableObject {
             repeater.clickMode = settings.clickMode
             repeater.clickButton = settings.clickButton
             repeater.stopOnLag = settings.stopOnLag
+            repeater.lagLimit = max(0.25, settings.lagLimit)
         }
         repeater.toggle()
         firedCount = 0
@@ -245,13 +256,37 @@ final class AppState: ObservableObject {
     }
 
     func requestRepeatToggle() {
-        if repeater.running {
-            toggleRepeat()
-        } else if settings.clickMode && settings.interval < 100 {
+        toggleRepeat()
+    }
+
+    /// Called when the interval has been changed. Warns at the moment the
+    /// value is set rather than on every Start, so the question arrives
+    /// while you're deciding the number, not while you're trying to use it.
+    func noteIntervalChanged() {
+        guard settings.clickMode, !fastRateAcknowledged,
+              !confirmFastAutoclick else {
+            if settings.interval >= Self.fastThreshold {
+                intervalBeforeFast = settings.interval
+            }
+            return
+        }
+        if settings.interval < Self.fastThreshold {
             confirmFastAutoclick = true
         } else {
-            toggleRepeat()
+            intervalBeforeFast = settings.interval
         }
+    }
+
+    /// Understood — stop asking for the rest of this session.
+    func acknowledgeFastRate() {
+        fastRateAcknowledged = true
+        confirmFastAutoclick = false
+    }
+
+    /// Declined — put the interval back where it was.
+    func declineFastRate() {
+        confirmFastAutoclick = false
+        settings.interval = max(intervalBeforeFast, Self.fastThreshold)
     }
 
     func toggleRecord() {

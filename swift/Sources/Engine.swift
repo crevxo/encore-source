@@ -113,7 +113,7 @@ enum MacroFile {
 
 // ─── repeat one key or click ──────────────────────────────────────
 final class Repeater {
-    static let lagLimit: TimeInterval = 2
+    static let defaultLagLimit: TimeInterval = 2
     var key = "e"
     var interval = 0.05
     var jitter = 0.0
@@ -121,6 +121,8 @@ final class Repeater {
     var clickMode = false
     var clickButton = "left"
     var stopOnLag = true
+    /// How long a scheduling stall has to last before giving up.
+    var lagLimit: TimeInterval = Repeater.defaultLagLimit
     private(set) var running = false
     /// How many repeats have actually gone out, and when the next one is
     /// due. The interface reads these to show the work as it happens.
@@ -178,6 +180,7 @@ final class Repeater {
         let interval = self.interval, jitter = self.jitter, hold = self.hold
         let click = self.clickMode
         let stopOnLag = self.stopOnLag
+        let lagLimit = self.lagLimit
         var due = now()
         while running {
             // Wait out the interval before every press, the first one
@@ -192,7 +195,7 @@ final class Repeater {
                 counterLock.lock(); _nextDue = due; counterLock.unlock()
                 Thread.sleep(forTimeInterval: gap)
             } else {
-                if stopOnLag && -gap >= Self.lagLimit {
+                if stopOnLag && -gap >= lagLimit {
                     stopForLag()
                     return
                 }
@@ -203,7 +206,7 @@ final class Repeater {
                 if period > 0 { Thread.sleep(forTimeInterval: period) }
             }
             guard running else { return }
-            if stopOnLag && now() - due >= Self.lagLimit {
+            if stopOnLag && now() - due >= lagLimit {
                 stopForLag()
                 return
             }

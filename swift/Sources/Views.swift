@@ -164,7 +164,9 @@ struct RepeatStage: View {
                           detail: blockedWarning, caution: true)
             } else if state.failsafeTriggered {
                 StageLine(headline: "Stopped to protect your Mac",
-                          detail: "Encore detected a scheduling stall longer than 2 seconds.",
+                          detail: "Encore detected a scheduling stall longer "
+                                + "than \(spellOut(seconds: state.settings.lagLimit))."
+                                + " You can change that under Hotkeys.",
                           caution: true)
             } else {
                 StageLine(
@@ -378,6 +380,14 @@ struct RepeatControls: View {
                     .foregroundStyle(.secondary)
             }
         }
+        // The warning belongs to the moment the number is chosen, so it
+        // fires here rather than gating Start every single time.
+        .onChange(of: state.settings.interval) {
+            state.noteIntervalChanged()
+        }
+        .onChange(of: state.settings.clickMode) {
+            state.noteIntervalChanged()
+        }
     }
 }
 
@@ -515,9 +525,26 @@ struct HotkeySheet: View {
 
             Toggle("Stop if Mac falls behind", isOn: $state.settings.stopOnLag)
                 .font(bodyFont)
-            Text("Failsafe — stops repeating after a 2-second scheduling stall.")
+            HStack(spacing: 8) {
+                Text("after")
+                    .font(bodyFont)
+                    .foregroundStyle(.secondary)
+                Picker("", selection: $state.settings.lagLimit) {
+                    Text("0.5s — twitchy").tag(0.5)
+                    Text("1s — sensitive").tag(1.0)
+                    Text("2s — recommended").tag(2.0)
+                    Text("5s — forgiving").tag(5.0)
+                    Text("10s — last resort").tag(10.0)
+                }
+                .labelsHidden()
+                .frame(width: 190)
+                .disabled(!state.settings.stopOnLag)
+            }
+            Text("Failsafe — stops repeating once the Mac stalls this long. "
+                 + "Shorter reacts sooner but can stop on a brief hiccup.")
                 .font(smallFont)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
 
             Divider()
 
@@ -691,11 +718,14 @@ struct RootView: View {
                 secondaryButton: .cancel(Text("Later"))
             )
         }
-        .alert("Start autoclicker this fast?", isPresented: $state.confirmFastAutoclick) {
-            Button("Start") { state.toggleRepeat() }
-            Button("Cancel", role: .cancel) {}
+        .alert("Clicking this fast?", isPresented: $state.confirmFastAutoclick) {
+            Button("Use this speed") { state.acknowledgeFastRate() }
+            Button("Cancel", role: .cancel) { state.declineFastRate() }
         } message: {
-            Text("This will click more than 10 times per second. It can make your Mac hard to control. The Stop hotkey remains available.")
+            Text("More than 10 clicks a second can make your Mac hard to "
+                 + "control. The Stop hotkey still works, and the failsafe "
+                 + "stops it if the Mac falls behind.\n\nEncore won't ask "
+                 + "again this session.")
         }
         .onAppear {
             if let only = diagnosticTab {
