@@ -614,7 +614,7 @@ struct UndoBar: View {
 
 private enum AppVersion {
     static var current: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.0"
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.1"
     }
 }
 
@@ -622,6 +622,7 @@ private struct VersionHistorySheet: View {
     @Environment(\.dismiss) private var dismiss
 
     private let releases: [(version: String, note: String)] = [
+        ("2.1", "Hardened update safety and input reliability."),
         ("2.0", "Clean release line with native macOS permission requests.")
     ]
 
