@@ -123,7 +123,12 @@ final class Repeater {
     var stopOnLag = true
     /// How long a scheduling stall has to last before giving up.
     var lagLimit: TimeInterval = Repeater.defaultLagLimit
-    private(set) var running = false
+    private let stateLock = NSLock()
+    private var _running = false
+    var running: Bool {
+        stateLock.lock(); defer { stateLock.unlock() }
+        return _running
+    }
     /// How many repeats have actually gone out, and when the next one is
     /// due. The interface reads these to show the work as it happens.
     /// Written on the repeat thread, read on the main actor for the live
@@ -149,7 +154,9 @@ final class Repeater {
     }
 
     func toggle() { running ? stop() : start() }
-    func stop() { running = false }
+    func stop() {
+        stateLock.lock(); _running = false; stateLock.unlock()
+    }
 
     func start() {
         guard !running else { return }
@@ -170,7 +177,7 @@ final class Repeater {
         _nextDue = now()
         _stoppedForLag = false
         counterLock.unlock()
-        running = true
+        stateLock.lock(); _running = true; stateLock.unlock()
         let thread = Thread { [self] in loop(downEvent, upEvent) }
         thread.qualityOfService = .userInteractive
         thread.start()
@@ -182,7 +189,7 @@ final class Repeater {
         let stopOnLag = self.stopOnLag
         let lagLimit = self.lagLimit
         var due = now()
-        while running {
+        while isRunning {
             // Wait out the interval before every press, the first one
             // included — pressing Start with a 2s interval should fire 2s
             // later, not instantly.
@@ -205,7 +212,7 @@ final class Repeater {
                 counterLock.lock(); _nextDue = due; counterLock.unlock()
                 if period > 0 { Thread.sleep(forTimeInterval: period) }
             }
-            guard running else { return }
+            guard isRunning else { return }
             if stopOnLag && now() - due >= lagLimit {
                 stopForLag()
                 return
@@ -224,12 +231,14 @@ final class Repeater {
     }
 
     private func stopForLag() {
-        running = false
+        stateLock.lock(); _running = false; stateLock.unlock()
         counterLock.lock()
         _stoppedForLag = true
         _nextDue = 0
         counterLock.unlock()
     }
+
+    private var isRunning: Bool { running }
 }
 
 // ─── record ───────────────────────────────────────────────────────
@@ -253,10 +262,6 @@ final class Recorder {
         t0 = now()
         lastMove = 0
         recording = true
-        // Cached once — the screen can't change mid-recording, so this saves
-        // a lookup on every mouse event.
-        let screenHeight = NSScreen.main?.frame.height ?? 0
-
         var mask = NSEvent.EventTypeMask()
         // flagsChanged carries shift/command/option/control — without it a
         // shortcut like command-C records only the C.
@@ -275,7 +280,7 @@ final class Recorder {
         }
 
         let handler: (NSEvent) -> Void = { [self] event in
-            capture(event, screenHeight: screenHeight)
+            capture(event)
         }
         monitors = []
         if let g = NSEvent.addGlobalMonitorForEvents(matching: mask,
@@ -291,11 +296,11 @@ final class Recorder {
         }
     }
 
-    private func capture(_ event: NSEvent, screenHeight: CGFloat) {
+    private func capture(_ event: NSEvent) {
         let t = now() - t0
         func point() -> (Double, Double) {
-            let p = NSEvent.mouseLocation
-            return (Double(p.x), Double(screenHeight - p.y))
+            let p = event.cgEvent?.location ?? Synth.cursor()
+            return (Double(p.x), Double(p.y))
         }
         func token() -> String {
             let vk = CGKeyCode(event.keyCode)
@@ -393,26 +398,39 @@ final class Recorder {
 
 // ─── play back ────────────────────────────────────────────────────
 final class Player {
-    private(set) var playing = false
-    private(set) var loopIndex = 0
-    private(set) var loopTotal = 0
-    private(set) var stepIndex = 0
-    private(set) var stepCount = 0
+    private let stateLock = NSLock()
+    private var _playing = false
+    private var _loopIndex = 0
+    private var _loopTotal = 0
+    private var _stepIndex = 0
+    private var _stepCount = 0
     /// Synthesized keys can still be in flight when playback ends — ignore
     /// hotkeys briefly so a macro can't re-trigger itself.
-    private(set) var graceUntil: TimeInterval = 0
+    private var _graceUntil: TimeInterval = 0
 
-    func stop() { playing = false }
+    var playing: Bool { withState { _playing } }
+    var loopIndex: Int { withState { _loopIndex } }
+    var loopTotal: Int { withState { _loopTotal } }
+    var stepIndex: Int { withState { _stepIndex } }
+    var stepCount: Int { withState { _stepCount } }
+    var graceUntil: TimeInterval { withState { _graceUntil } }
+
+    func stop() { withState { _playing = false } }
 
     func play(_ events: [MacroEvent], speed: Double, loops: Int) {
         guard !playing, !events.isEmpty else { return }
         let steps = Self.compile(events, speed: speed)
         guard !steps.isEmpty else { return }
-        playing = true
-        loopTotal = loops
-        loopIndex = 0
-        stepIndex = 0
-        stepCount = steps.count
+        let started = withState { () -> Bool in
+            guard !_playing else { return false }
+            _playing = true
+            _loopTotal = loops
+            _loopIndex = 0
+            _stepIndex = 0
+            _stepCount = steps.count
+            return true
+        }
+        guard started else { return }
         let thread = Thread { [self] in run(steps, loops: loops) }
         thread.qualityOfService = .userInteractive
         thread.start()
@@ -475,16 +493,18 @@ final class Player {
 
     private func run(_ steps: [(at: Double, ev: CGEvent)], loops: Int) {
         defer {
-            playing = false
-            graceUntil = now() + 0.6
+            withState {
+                _playing = false
+                _graceUntil = now() + 0.6
+            }
         }
         let infinite = loops <= 0
         var count = 0
         while playing && (infinite || count < loops) {
-            loopIndex = count + 1
+            withState { _loopIndex = count + 1 }
             let start = now()
             for (index, step) in steps.enumerated() {
-                stepIndex = index + 1
+                withState { _stepIndex = index + 1 }
                 while true {
                     let gap = start + step.at - now()
                     if gap <= 0 { break }
@@ -496,5 +516,10 @@ final class Player {
             }
             count += 1
         }
+    }
+
+    private func withState<T>(_ work: () -> T) -> T {
+        stateLock.lock(); defer { stateLock.unlock() }
+        return work()
     }
 }

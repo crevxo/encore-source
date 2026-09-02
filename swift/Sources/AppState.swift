@@ -294,6 +294,12 @@ final class AppState: ObservableObject {
         if recorder.recording {
             recorder.stop()
         } else {
+            guard settings.captureKeys || settings.captureClicks
+                    || settings.captureMoves else {
+                alert("Choose something to capture",
+                      "Turn on keystrokes, clicks, or movement before recording.")
+                return
+            }
             stopOthers(keep: .record)
             recorder.start(keys: settings.captureKeys,
                            clicks: settings.captureClicks,
@@ -710,6 +716,10 @@ final class AppState: ObservableObject {
 
     func refreshStatus() {
         if binding != nil { return }
+        if failsafeTriggered {
+            setStatus("Stopped — your Mac fell behind", .idle)
+            return
+        }
         guard permissions.ready else {
             setStatus("Waiting for permission — nothing will run until both "
                       + "are allowed", .binding)

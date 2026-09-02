@@ -1,4 +1,5 @@
 import AppKit
+import Security
 import SwiftUI
 
 /// Checks GitHub Releases for a newer build and, if the user asks for it,
@@ -85,7 +86,7 @@ final class Updater: ObservableObject {
     }
 
     // ── update ──
-    enum UpdateError: Error { case malformed, toolFailed }
+    enum UpdateError: Error { case malformed, untrusted, toolFailed }
 
     func performUpdate() {
         guard let available, !updating else { return }
@@ -125,7 +126,7 @@ final class Updater: ObservableObject {
         try verify(newApp)
 
         let target = "/Applications/\(appName).app"
-        let script = helperScript(newApp: newApp.path, target: target)
+        let script = helperScript()
         let scriptURL = work.appendingPathComponent("apply.sh")
         try script.write(to: scriptURL, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes(
@@ -134,15 +135,14 @@ final class Updater: ObservableObject {
         // Detached: it has to keep running after this process quits.
         let helper = Process()
         helper.executableURL = URL(fileURLWithPath: "/bin/bash")
-        helper.arguments = [scriptURL.path]
+        helper.arguments = [scriptURL.path, newApp.path, target, work.path]
         try helper.run()
 
         await MainActor.run { NSApp.terminate(nil) }
     }
 
-    /// A minimal well-formedness check — not a full code-signature
-    /// verification, just enough to refuse an obviously broken download
-    /// before it replaces the app that is currently running.
+    /// Refuse a bundle unless it is both well-formed and signed by the same
+    /// identity as the running copy.
     private static func verify(_ app: URL) throws {
         let infoPlist = app.appendingPathComponent("Contents/Info.plist")
         guard let dict = NSDictionary(contentsOf: infoPlist),
@@ -153,21 +153,52 @@ final class Updater: ObservableObject {
         guard FileManager.default.isExecutableFile(atPath: exePath) else {
             throw UpdateError.malformed
         }
+
+        var current: SecStaticCode?
+        var candidate: SecStaticCode?
+        guard SecStaticCodeCreateWithPath(Bundle.main.bundleURL as CFURL,
+                                          [], &current) == errSecSuccess,
+              SecStaticCodeCreateWithPath(app as CFURL,
+                                          [], &candidate) == errSecSuccess,
+              let current, let candidate else {
+            throw UpdateError.untrusted
+        }
+        var requirement: SecRequirement?
+        guard SecCodeCopyDesignatedRequirement(current, [], &requirement)
+                == errSecSuccess,
+              let requirement,
+              SecStaticCodeCheckValidity(candidate, [], requirement)
+                == errSecSuccess else {
+            throw UpdateError.untrusted
+        }
     }
 
     /// The running binary can't overwrite itself while it's executing, so
     /// the actual swap happens here, after Encore has fully quit.
-    private static func helperScript(newApp: String, target: String) -> String {
+    private static func helperScript() -> String {
         """
         #!/bin/bash
+        set -eu
+        new_app="$1"
+        target="$2"
+        work="$3"
+        incoming="${target}.incoming-$$"
+        previous="${target}.previous-$$"
         for i in $(seq 1 50); do
-            pgrep -x "\(appName)" >/dev/null || break
-            sleep 0.2
+        pgrep -x "\(appName)" >/dev/null || break
+        sleep 0.2
         done
-        rm -rf "\(target)"
-        mv "\(newApp)" "\(target)"
-        open "\(target)"
-        rm -- "$0"
+        rm -rf "$incoming"
+        /usr/bin/ditto "$new_app" "$incoming"
+        if [ -e "$target" ]; then mv "$target" "$previous"; fi
+        if mv "$incoming" "$target"; then
+        rm -rf "$previous"
+        open "$target"
+        rm -rf "$work"
+        else
+        if [ -e "$previous" ]; then mv "$previous" "$target"; fi
+        exit 1
+        fi
         """
     }
 

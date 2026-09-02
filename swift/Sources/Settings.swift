@@ -73,33 +73,31 @@ struct Settings: Codable, Equatable {
     /// Every field optional: a partial or older file still loads.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        func value<T: Decodable>(_ type: T.Type, _ key: CodingKeys) -> T? {
+            try? c.decode(T.self, forKey: key)
+        }
         var defaults = Settings()
-        for (k, v) in try c.decodeIfPresent([String: Int].self,
-                                            forKey: .hotkeyCodes) ?? [:] {
+        for (k, v) in value([String: Int].self, .hotkeyCodes) ?? [:] {
             defaults.hotkeyCodes[k] = v
         }
-        for (k, v) in try c.decodeIfPresent([String: String].self,
-                                            forKey: .hotkeyLabels) ?? [:] {
+        for (k, v) in value([String: String].self, .hotkeyLabels) ?? [:] {
             defaults.hotkeyLabels[k] = v
         }
         hotkeyCodes = defaults.hotkeyCodes
         hotkeyLabels = defaults.hotkeyLabels
-        repeatKey = try c.decodeIfPresent(String.self, forKey: .repeatKey) ?? "e"
-        interval = try c.decodeIfPresent(Double.self, forKey: .interval) ?? 50
-        jitter = try c.decodeIfPresent(Double.self, forKey: .jitter) ?? 0
-        hold = try c.decodeIfPresent(Double.self, forKey: .hold) ?? 0
-        clickMode = try c.decodeIfPresent(Bool.self, forKey: .clickMode) ?? false
-        clickButton = try c.decodeIfPresent(String.self,
-                                            forKey: .clickButton) ?? "left"
-        stopOnLag = try c.decodeIfPresent(Bool.self, forKey: .stopOnLag) ?? true
-        lagLimit = try c.decodeIfPresent(Double.self, forKey: .lagLimit) ?? 2
-        speed = try c.decodeIfPresent(Double.self, forKey: .speed) ?? 1
-        loops = try c.decodeIfPresent(String.self, forKey: .loops) ?? "1"
-        captureKeys = try c.decodeIfPresent(Bool.self, forKey: .captureKeys) ?? true
-        captureClicks = try c.decodeIfPresent(Bool.self,
-                                              forKey: .captureClicks) ?? true
-        captureMoves = try c.decodeIfPresent(Bool.self,
-                                             forKey: .captureMoves) ?? false
+        repeatKey = value(String.self, .repeatKey) ?? "e"
+        interval = value(Double.self, .interval) ?? 50
+        jitter = value(Double.self, .jitter) ?? 0
+        hold = value(Double.self, .hold) ?? 0
+        clickMode = value(Bool.self, .clickMode) ?? false
+        clickButton = value(String.self, .clickButton) ?? "left"
+        stopOnLag = value(Bool.self, .stopOnLag) ?? true
+        lagLimit = value(Double.self, .lagLimit) ?? 2
+        speed = value(Double.self, .speed) ?? 1
+        loops = value(String.self, .loops) ?? "1"
+        captureKeys = value(Bool.self, .captureKeys) ?? true
+        captureClicks = value(Bool.self, .captureClicks) ?? true
+        captureMoves = value(Bool.self, .captureMoves) ?? false
     }
 
     static func load() -> Settings {
@@ -111,7 +109,7 @@ struct Settings: Codable, Equatable {
 
     func save() {
         guard let data = try? JSONEncoder().encode(self) else { return }
-        try? data.write(to: Paths.settingsFile)
+        try? data.write(to: Paths.settingsFile, options: .atomic)
     }
 
     func label(_ action: Action) -> String {
