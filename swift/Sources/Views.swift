@@ -312,6 +312,21 @@ struct RepeatControls: View {
             set: { state.settings.interval = max(0, $0) * 1000 })
     }
 
+    /// Slider position 0...1 ↔ seconds on a cubic curve, so most of the
+    /// travel covers the short intervals people actually pick, and the
+    /// value snaps to a clean step instead of landing on 0.2637s.
+    /// shortcut: typed values past 60s pin the thumb at the end, fine since
+    /// the number box is the exact control.
+    private var intervalSlider: Binding<Double> {
+        Binding(
+            get: { cbrt(min(state.settings.interval / 1000, 60) / 60) },
+            set: { p in
+                let raw = 60 * p * p * p
+                let step = raw < 1 ? 0.01 : raw < 10 ? 0.1 : 1.0
+                state.settings.interval = (raw / step).rounded() * step * 1000
+            })
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             SettingRow(label: "Send") {
@@ -347,7 +362,7 @@ struct RepeatControls: View {
                 // box beside it is what actually has no cap and no
                 // minimum step — 0.05 and 300 are both just as typeable
                 // regardless of where the slider's range ends.
-                Slider(value: intervalSeconds, in: 0...60)
+                Slider(value: intervalSlider, in: 0...1)
                 // 3 decimals keeps the same 1ms resolution the old
                 // millisecond field had — 0.001s reads clean, not 0.0009999.
                 NumberField(value: intervalSeconds, decimals: 3, width: 84)

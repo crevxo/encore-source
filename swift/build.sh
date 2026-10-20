@@ -1,10 +1,8 @@
 #!/bin/bash
-# Builds Encore.app from the Swift sources. No Xcode required.
+# Builds Encore.app from the Swift sources.
 
-# Xcode is installed but its licence has not been accepted, which blocks
-# builds. Use the Command Line Tools toolchain, which needs no licence step.
-# This local certificate keeps macOS TCC's app identity stable across builds.
-export DEVELOPER_DIR=/Library/Developer/CommandLineTools
+# Uses whatever xcode-select points at. The Command Line Tools alone no
+# longer work: on macOS 27 they lack the SwiftUI macro plugin (@State).
 
 set -e
 cd "$(dirname "$0")"
@@ -30,8 +28,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>CFBundleName</key><string>Encore</string>
     <key>CFBundleDisplayName</key><string>Encore</string>
     <key>CFBundleIdentifier</key><string>com.santiago.encore</string>
-    <key>CFBundleVersion</key><string>2.1</string>
-    <key>CFBundleShortVersionString</key><string>2.1</string>
+    <key>CFBundleVersion</key><string>2.2</string>
+    <key>CFBundleShortVersionString</key><string>2.2</string>
     <key>CFBundleExecutable</key><string>Encore</string>
     <key>CFBundleIconFile</key><string>Encore</string>
     <key>CFBundlePackageType</key><string>APPL</string>
