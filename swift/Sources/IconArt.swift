@@ -46,15 +46,47 @@ enum IconArt {
 
         let body = NSBezierPath(roundedRect: tile,
                                 xRadius: corner, yRadius: corner)
+
+        // lifts the tile off whatever it sits on
+        NSGraphicsContext.saveGraphicsState()
+        let lift = NSShadow()
+        lift.shadowColor = NSColor(white: 0, alpha: 0.75)
+        lift.shadowBlurRadius = tile.width * 0.07
+        lift.shadowOffset = NSSize(width: 0, height: -tile.width * 0.035)
+        lift.set()
+        NSColor.black.setFill()
+        body.fill()
+        NSGraphicsContext.restoreGraphicsState()
+
         NSGradient(colors: [
-            NSColor(srgbRed: 0.17, green: 0.18, blue: 0.21, alpha: 1),
-            NSColor(srgbRed: 0.07, green: 0.07, blue: 0.09, alpha: 1),
+            NSColor(srgbRed: 0.24, green: 0.25, blue: 0.29, alpha: 1),
+            NSColor(srgbRed: 0.03, green: 0.03, blue: 0.05, alpha: 1),
         ])?.draw(in: body, angle: -90)
 
-        // a thin lit edge so the tile reads as a solid object
-        body.lineWidth = max(1, tile.width * 0.008)
-        NSColor(white: 1, alpha: 0.10).setStroke()
-        body.stroke()
+        NSGraphicsContext.saveGraphicsState()
+        body.addClip()
+        // light catching the top half
+        NSGradient(colors: [NSColor(white: 1, alpha: 0.06),
+                            NSColor(white: 1, alpha: 0)])?
+            .draw(in: NSRect(x: tile.minX, y: tile.midY,
+                             width: tile.width, height: tile.height / 2),
+                  angle: -90)
+        // a shallow dish the rings sit in
+        let well = NSPoint(x: tile.midX, y: tile.midY)
+        NSGradient(colors: [NSColor(white: 0, alpha: 0.55),
+                            NSColor(white: 0, alpha: 0)])?
+            .draw(fromCenter: well, radius: 0, toCenter: well,
+                  radius: tile.width * 0.46, options: [])
+        NSGraphicsContext.restoreGraphicsState()
+
+        // bevelled edge: a thin ring that fades from lit at the top to shaded at the bottom
+        let rim = tile.width * 0.012
+        let edge = NSBezierPath(roundedRect: tile, xRadius: corner, yRadius: corner)
+        edge.append(NSBezierPath(roundedRect: tile.insetBy(dx: rim, dy: rim),
+                                 xRadius: corner - rim, yRadius: corner - rim))
+        edge.windingRule = .evenOdd
+        NSGradient(colors: [NSColor(white: 1, alpha: 0.24), NSColor(white: 1, alpha: 0.04),
+                            NSColor(white: 0, alpha: 0.45)])?.draw(in: edge, angle: -90)
 
         let centre = NSPoint(x: tile.midX, y: tile.midY)
         let tint = state.tint
@@ -98,9 +130,26 @@ enum IconArt {
             let ring = NSBezierPath(ovalIn: NSRect(
                 x: centre.x - radius, y: centre.y - radius,
                 width: radius * 2, height: radius * 2))
-            ring.lineWidth = tile.width * 0.055 * (1 - CGFloat(position) * 0.55)
+            let thickness = tile.width * 0.055 * (1 - CGFloat(position) * 0.55)
+            ring.lineWidth = thickness
             tint.withAlphaComponent(fade).setStroke()
             ring.stroke()
+
+            // shade each ring like a rounded tube: lit on top, dark underneath
+            let band = NSBezierPath(ovalIn: NSRect(
+                x: centre.x - radius - thickness / 2, y: centre.y - radius - thickness / 2,
+                width: radius * 2 + thickness, height: radius * 2 + thickness))
+            band.append(NSBezierPath(ovalIn: NSRect(
+                x: centre.x - radius + thickness / 2, y: centre.y - radius + thickness / 2,
+                width: radius * 2 - thickness, height: radius * 2 - thickness)))
+            band.windingRule = .evenOdd
+            NSGraphicsContext.saveGraphicsState()
+            NSShadow().set()   // the shading shouldn't add to the glow
+            NSGradient(colors: [NSColor(white: 1, alpha: 0.5 * fade),
+                                NSColor(white: 1, alpha: 0),
+                                NSColor(white: 0, alpha: 0.45 * fade)])?
+                .draw(in: band, angle: -90)
+            NSGraphicsContext.restoreGraphicsState()
         }
 
         let dot = tile.width * 0.070

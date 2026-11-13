@@ -28,8 +28,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>CFBundleName</key><string>Encore</string>
     <key>CFBundleDisplayName</key><string>Encore</string>
     <key>CFBundleIdentifier</key><string>com.santiago.encore</string>
-    <key>CFBundleVersion</key><string>2.2</string>
-    <key>CFBundleShortVersionString</key><string>2.2</string>
+    <key>CFBundleVersion</key><string>2.3</string>
+    <key>CFBundleShortVersionString</key><string>2.3</string>
     <key>CFBundleExecutable</key><string>Encore</string>
     <key>CFBundleIconFile</key><string>Encore</string>
     <key>CFBundlePackageType</key><string>APPL</string>
