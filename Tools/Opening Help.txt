@@ -1,0 +1,17 @@
+Opening Encore
+
+Drag Encore into Applications, then open it from there.
+
+If Apple can’t verify Encore, continue only if you trust the download.
+
+1. Dismiss the alert and open System Settings.
+2. Choose Privacy & Security and scroll down to Security.
+3. Click Open Anyway beside Encore and confirm.
+
+No button? Try opening Encore again. The button lasts about an hour.
+
+If macOS says the app is damaged or will harm your Mac, stop.
+Don’t override that warning.
+
+Official releases: https://github.com/crevxo/encore/releases
+Apple’s guide: https://support.apple.com/en-us/102445
